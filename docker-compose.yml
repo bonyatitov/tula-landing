@@ -1,0 +1,47 @@
+services:
+  app:
+    build: .
+    container_name: tula-app
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    networks:
+      - tula-net
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: tula-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - certbot-conf:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+    depends_on:
+      - app
+    networks:
+      - tula-net
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: tula-certbot
+    volumes:
+      - certbot-conf:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    # Initial certificate request (run once):
+    # docker compose run --rm certbot certonly --webroot -w /var/www/certbot -d samovarcapital.ru -d www.samovarcapital.ru --email your@email.com --agree-tos --no-eff-email
+    # Auto-renewal:
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    networks:
+      - tula-net
+
+volumes:
+  certbot-conf:
+  certbot-www:
+
+networks:
+  tula-net:
+    driver: bridge
